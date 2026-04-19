@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Checkpoints and large artifacts (host externally)
+checkpoints/
+models/
+*.pt
+*.bin
+*.safetensors
+
+# Runs / logs / intermediate data
+runs/
+logs/
+*.log
+data/
+*.jsonl.cache
+
+# Notebook checkpoints
+.ipynb_checkpoints/
