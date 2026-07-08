@@ -40,7 +40,8 @@ def _chat_generate(
     tokenizer,
     instruction: str,
     prompt: str,
-    max_new_tokens: int = 256,
+    max_new_tokens: int = 512,
+    temperature: float = 0.7,
     device: str = "cuda",
 ) -> str:
     """Run the generator on instruction.format(prompt) as a single user message."""
@@ -49,13 +50,15 @@ def _chat_generate(
         messages, tokenize=False, add_generation_prompt=True
     )
     enc = tokenizer(text, return_tensors="pt", truncation=True, max_length=2048).to(device)
+    generation_kwargs = {
+        "max_new_tokens": max_new_tokens,
+        "do_sample": temperature > 0,
+        "pad_token_id": tokenizer.eos_token_id,
+    }
+    if temperature > 0:
+        generation_kwargs["temperature"] = temperature
     with torch.no_grad():
-        out = model.generate(
-            **enc,
-            max_new_tokens=max_new_tokens,
-            do_sample=False,
-            pad_token_id=tokenizer.eos_token_id,
-        )
+        out = model.generate(**enc, **generation_kwargs)
     return tokenizer.decode(
         out[0, enc["input_ids"].shape[1]:], skip_special_tokens=True
     ).strip()
@@ -66,7 +69,8 @@ def generate_views(
     model,
     tokenizer,
     device: str = "cuda",
-    max_new_tokens: int = 256,
+    max_new_tokens: int = 512,
+    temperature: float = 0.7,
 ) -> Dict[str, str]:
     """Generate the four views for a single prompt.
 
@@ -78,7 +82,9 @@ def generate_views(
         try:
             views[key] = _chat_generate(
                 model, tokenizer, instruction, prompt,
-                max_new_tokens=max_new_tokens, device=device,
+                max_new_tokens=max_new_tokens,
+                temperature=temperature,
+                device=device,
             )
         except Exception:
             views[key] = prompt

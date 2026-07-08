@@ -1,0 +1,111 @@
+%%%%%%%%%%%%%%%%%%%% BRIDGE Defense Paper %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+% BRIDGE-Boundary: Boundary-Aware Jailbreak Defense via Safety-Aware Intent Rewrite
+% Target Venue: BlockSys 2026 (Springer LNCS format)
+%
+%%%%%%%%%%%%%%%% Springer Proceedings Format %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass{svproc}
+
+% Standard packages
+\usepackage{url}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{pifont}  % For checkmarks and xmarks
+\usepackage{enumitem} % For list customization
+\usepackage{xcolor}
+\usepackage{multicol} % For two-column appendix
+\usepackage{capt-of} % For captionof inside multicols
+\usepackage{tabularx} % For variable-width tables
+
+% Define checkmark and xmark
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+
+% Column types for tables
+\newcommand{\PreserveBackslash}[1]{\let\temp=\\#1\let\\=\temp}
+\newcolumntype{C}[1]{>{\PreserveBackslash\centering}p{#1}}
+\newcolumntype{R}[1]{>{\PreserveBackslash\raggedleft}p{#1}}
+\newcolumntype{L}[1]{>{\PreserveBackslash\raggedright}p{#1}}
+
+% Shared notation and result macros
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\calD}{\mathcal{D}}
+\newcommand{\calR}{\mathcal{R}}
+\newcommand{\calT}{\mathcal{T}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\sigmoid}{\sigma}
+\newcommand{\risk}{r}
+\newcommand{\taupass}{\tau_{\text{pass}}}
+\newcommand{\taureject}{\tau_{\text{reject}}}
+\newcommand{\actionset}{\{\text{Rewrite}, \text{Reject}\}}
+\newcommand{\ASR}{\text{ASR}}
+\newcommand{\FPR}{\text{FPR}}
+\newcommand{\ECE}{\text{ECE}}
+\newcommand{\AUROC}{\text{AUROC}}
+\newcommand{\SMOOTHASR}{34.8}
+\newcommand{\SMOOTHFPR}{0.0}
+\newcommand{\SMOOTHLAT}{7.02}
+\newcommand{\BRIDGEASR}{29.1}
+\newcommand{\BRIDGEFPR}{5.2}
+\newcommand{\BRIDGEREW}{71.8}
+\newcommand{\BRIDGEVTWOASR}{28.9}
+\newcommand{\BRIDGEVTWOFPR}{5.7}
+\newcommand{\BRIDGEVTWOREW}{71.9}
+\newcommand{\BRIDGEVTHREEASR}{14.9}
+\newcommand{\BRIDGEVTHREEFPR}{6.2}
+\newcommand{\BRIDGEVTHREEREW}{88.8}
+\newcommand{\NODEFENSEASR}{34.0}
+\newcommand{\KEYWORDASR}{23.8}
+\newcommand{\SELFREMINDERASR}{20.9}
+\newcommand{\PARAPHRASEASR}{21.8}
+
+% Hyphenation hints for compound words that cause overfull lines
+\hyphenation{bound-ary-aware bound-ary-benign multi-view multi-head intent-view safety-aware de-obfus-cat-ed intent-ex-tract-ed rewrite-or-reject de-cep-tion-aware boundary-centric}
+% Allow breaks around slashes and hyphens in compound words; tolerate slightly looser lines
+\emergencystretch=3em
+\tolerance=500
+
+\def\UrlFont{\rmfamily}
+
+\begin{document}
+\mainmatter              % start of a contribution
+
+\title{BRIDGE-Boundary: No-Pass Boundary-Aware Routing for LLM Jailbreak Defense}
+
+\titlerunning{BRIDGE-Boundary}  % abbreviated title (for running head)
+
+\author{Xinghao Wang \and Yuke Ma \and Xi Chen \and Wei Guo\thanks{Corresponding author.}}
+
+\authorrunning{X. Wang et al.}
+\tocauthor{Xinghao Wang, Yuke Ma, Xi Chen, Wei Guo}
+
+\institute{Information Engineering University, Zhengzhou, China\\
+\email{guowjss@126.com}}
+
+\maketitle              % typeset the title of the contribution
+
+\begin{abstract}
+\input{sections/00_abstract}
+\end{abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_problem_formulation}
+\input{sections/04_method}
+\input{sections/05_experimental_setup}
+\input{sections/06_results}
+\input{sections/08_conclusion}
+
+\bibliographystyle{spmpsci_unsrt}
+\bibliography{references}
+
+\end{document}

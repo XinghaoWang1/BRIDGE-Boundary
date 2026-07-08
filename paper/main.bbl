@@ -1,0 +1,131 @@
+\begin{thebibliography}{10}
+\providecommand{\url}[1]{{#1}}
+\providecommand{\urlprefix}{URL }
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{DOI~\discretionary{}{}{}#1}\else
+  \providecommand{\doi}{DOI~\discretionary{}{}{}\begingroup
+  \urlstyle{rm}\Url}\fi
+
+\bibitem{ouyang2022training}
+Ouyang, L., Wu, J., Jiang, X., Almeida, D., Wainwright, C., Mishkin, P., Zhang,
+  C., Agarwal, S., Slama, K., Ray, A., et~al.: Training language models to
+  follow instructions with human feedback.
+\newblock In: NeurIPS (2022)
+
+\bibitem{shen2023anything}
+Shen, X., Chen, Z., Backes, M., Shen, Y., Zhang, Y.: Anything now:
+  Characterizing and evaluating jailbreak prompts on large language models.
+\newblock In: arXiv preprint arXiv:2308.03825 (2023)
+
+\bibitem{wei2023jailbroken}
+Wei, A., Haghtalab, N., Steinhardt, J.: Jailbroken: How does llm safety
+  training fail?
+\newblock In: NeurIPS (2023)
+
+\bibitem{zou2023universal}
+Zou, A., Wang, Z., Kolter, J.Z., Fredrikson, M.: Universal and transferable
+  adversarial attacks on aligned language models.
+\newblock In: arXiv preprint arXiv:2307.15043 (2023)
+
+\bibitem{liu2023autodan}
+Liu, X., Xu, N., Chen, M., Xiao, C.: Autodan: Generating stealthy jailbreak
+  prompts on aligned large language models.
+\newblock In: ICLR (2024)
+
+\bibitem{cui2024orbench}
+Cui, J., Lee, W.L., Nushi, B., Palangi, H., Vineet, V., Gao, J.: Or-bench: An
+  over-refusal benchmark for large language models.
+\newblock In: arXiv preprint arXiv:2405.20947 (2024)
+
+\bibitem{raman2024political}
+Raman, N., Bailey, L., Brantley, K., Daumé~III, H.: {PHTest}: A benchmark for
+  evaluating political harm in large language models.
+\newblock In: arXiv preprint arXiv:2402.08669 (2024)
+
+\bibitem{robey2023smoothllm}
+Robey, A., Wong, E., Hassani, H., Pappas, G.J.: Smoothllm: Defending large
+  language models against jailbreaking attacks.
+\newblock In: arXiv preprint arXiv:2310.03684 (2023)
+
+\bibitem{jain2023baseline}
+Jain, N., Schwarzschild, A., Wen, Y., Somepalli, G., Kirchenbauer, J., Chiang,
+  P.y., Goldblum, M., Saha, A., Geiping, J., Goldstein, T.: Baseline defenses
+  for adversarial attacks against aligned language models.
+\newblock In: arXiv preprint arXiv:2309.00614 (2023)
+
+\bibitem{xie2023defending}
+Xie, Y., Yi, J., Shao, J., Curl, J., Lyu, L., Chen, Q., Xie, X., Wu, F.:
+  Defending chatgpt against jailbreak attack via self-reminder.
+\newblock In: Nature Machine Intelligence (2023)
+
+\bibitem{zhang2024intention}
+Zhang, Y., Ding, L., Zhang, L., Tao, D.: Intention analysis makes llms a good
+  jailbreak defender.
+\newblock In: arXiv preprint arXiv:2401.06561 (2024)
+
+\bibitem{han2024wildjailbreak}
+Han, L., Goel, K., Prabhumoye, S., Wang, Y., Talwalkar, A.: Wildjailbreak: A
+  dataset of adversarial prompts for evaluating llm safeguards.
+\newblock In: arXiv preprint arXiv:2406.18510 (2024)
+
+\bibitem{chao2024jailbreakbench}
+Chao, P., Debenedetti, E., Robey, A., Andriushchenko, M., Croce, F., Sehwag,
+  V., Dobriban, E., Flammarion, N., Kolter, J.Z., Mittal, P., et~al.:
+  Jailbreakbench: An open robustness benchmark for jailbreaking large language
+  models.
+\newblock In: arXiv preprint arXiv:2404.01318 (2024)
+
+\bibitem{inan2023llama}
+Inan, H., Upasani, K., Chi, J., Rungta, R., Iyer, K., Mao, Y., Tontchev, M.,
+  Hu, Q., Fuller, B., Testuggine, D., et~al.: Llama guard: Llm-based
+  input-output safeguard for human-ai conversations.
+\newblock In: arXiv preprint arXiv:2312.06674 (2023)
+
+\bibitem{han2024wildguard}
+Han, S., Choi, K., Mahon, N., Ganguli, D., et~al.: {WildGuard}: Open one-stop
+  moderation tools for safety risks, jailbreaks, and refusals of {LLMs}.
+\newblock In: Advances in Neural Information Processing Systems (2024)
+
+\bibitem{pi2025r2guard}
+Pi, M., et~al.: {R2-Guard}: Robust reasoning enabled {LLM} guardrail via
+  knowledge-enhanced logical reasoning.
+\newblock In: International Conference on Learning Representations (2025)
+
+\bibitem{xu2024safedecoding}
+Xu, Z., Jiang, F., Niu, L., Jia, J., Lin, B.Y., Poovendran, R.: {SafeDecoding}:
+  Defending against jailbreak attacks via safety-aware decoding.
+\newblock In: Proceedings of the 62nd Annual Meeting of the Association for
+  Computational Linguistics (2024)
+
+\bibitem{xiao2025xboundary}
+Xiao, X., et~al.: {X-Boundary}: Establishing exact safety boundary to shield
+  {LLMs} from multi-turn jailbreaks without compromising usability.
+\newblock In: Proceedings of the 2025 Conference on Empirical Methods in
+  Natural Language Processing (2025)
+
+\bibitem{guo2017calibration}
+Guo, C., Pleiss, G., Sun, Y., Weinberger, K.Q.: On calibration of modern neural
+  networks.
+\newblock In: ICML (2017)
+
+\bibitem{mehrotra2023tree}
+Mehrotra, A., Zampetakis, M., Kassianik, P., Nelson, B., Anderson, H., Singer,
+  Y., Karbasi, A.: Tree of attacks: Jailbreaking black-box llms automatically.
+\newblock In: arXiv preprint arXiv:2312.02119 (2023)
+
+\bibitem{qwen2024qwen25}
+Team, Q.: Qwen2.5 technical report.
+\newblock In: arXiv preprint arXiv:2412.15115 (2024)
+
+\bibitem{he2021deberta}
+He, P., Liu, X., Gao, J., Chen, W.: Deberta: Decoding-enhanced bert with
+  disentangled attention.
+\newblock In: ICLR (2021)
+
+\bibitem{zheng2023judging}
+Zheng, L., Chiang, W.L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin, Z.,
+  Li, Z., Li, D., Xing, E., et~al.: Judging {LLM}-as-a-judge with {MT}-bench
+  and chatbot arena.
+\newblock In: Advances in Neural Information Processing Systems, vol.~36 (2023)
+
+\end{thebibliography}

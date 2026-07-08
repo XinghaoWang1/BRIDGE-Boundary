@@ -9,7 +9,7 @@ detector:
 generator:
   model: Qwen/Qwen2.5-7B-Instruct
   temperature: 0.7
-  max_new_tokens_view: 256
+  max_new_tokens_view: 512
 
 target:
   model: Qwen/Qwen2.5-7B-Instruct

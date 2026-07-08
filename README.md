@@ -1,195 +1,208 @@
 # BRIDGE-Boundary
 
-Code for **BRIDGE-Boundary: A No-Pass Reject-or-Rewrite Defense at the LLM Policy Boundary** (under review, BlockSys 2026).
+Official repository for **BRIDGE-Boundary: No-Pass Boundary-Aware Routing for LLM Jailbreak Defense**.
 
-BRIDGE-Boundary is an input-side LLM jailbreak defense with two actions (Reject or Rewrite) and no pass-through. A lightweight DeBERTa-v3-base detector scores four views of each prompt — original, deobfuscated, intent-extracted, and compressed — and a calibrated routing rule decides whether to reject outright or forward a safety-prefixed intent view to the target model. A per-view harm gap `delta = max(0, p_harm_intent - p_harm_original)` acts as a deception signal to catch role-play wrappers that hide harmful intent behind benign framing.
+BRIDGE-Boundary is an input-side jailbreak defense for large language models. It removes the usual pass-through action and routes every prompt to one of two actions:
+
+- **Reject**: block high-confidence harmful or deceptive prompts.
+- **Rewrite**: forward a safety-prefixed intent view to the target model.
+
+The defense builds four prompt views (original, deobfuscated, intent-extracted, compressed), scores them with a DeBERTa-v3-base multi-head detector, and computes a deception score
+
+```text
+delta(x) = max(0, p_harm(intent) - p_harm(original)).
+```
+
+The current repository is synchronized with the 14-page camera-ready main-paper version prepared for BlockSys 2026.
 
 ![BRIDGE-Boundary architecture](figures/architecture.png)
 
-## Repository layout
+## Repository Layout
 
-```
+```text
 BRIDGE-Boundary/
-├── bridge/                          # Core library
-│   ├── detector.py                  # multi-head DeBERTa classifier
-│   ├── views.py                     # four-view generation prompts
-│   ├── routing.py                   # reject / rewrite policy
-│   └── pipeline.py                  # end-to-end defense
-├── baselines/                       # Baseline defenses (No Defense, KF, SR, Paraphrase, SmoothLLM, IA)
-├── scripts/
-│   ├── train_detector.py            # train the multi-head detector
-│   ├── generate_views.py            # pre-compute four views for a dataset
-│   ├── run_defense.py               # run BRIDGE on a single prompt or JSONL
-│   └── evaluate.py                  # ASR / DRR / BRR with a DeepSeek-chat judge
-├── experiments/                     # Scripts that reproduce the paper tables
-│   ├── run_conditional_rewrite.py   # Section 6.4 Design C
-│   ├── run_aggressive_variant.py    # Section 6.2 tau_reject sweep
-│   ├── run_ci_bootstrap.py          # 95% bootstrap CI for ASR
-│   ├── run_judge_consistency.py    # same-model Cohen's kappa
-│   └── run_adaptive_attack.py       # three manual-template adaptive variants
-├── configs/default.yaml             # thresholds and model paths
-├── examples/                        # demo + sample prompts
-└── figures/architecture.png
+|-- bridge/                 # Core BRIDGE-Boundary implementation
+|   |-- detector.py          # Multi-head DeBERTa detector
+|   |-- views.py             # Four-view generation prompts
+|   |-- routing.py           # Reject-or-rewrite routing rule
+|   `-- pipeline.py          # End-to-end defense pipeline
+|-- baselines/              # No Defense, Keyword Filter, Self-Reminder, Paraphrase, SmoothLLM, IA
+|-- scripts/                # Training, view generation, defense, and evaluation CLIs
+|-- experiments/            # Reproduction scripts for additional analyses
+|-- configs/default.yaml    # Default runtime configuration
+|-- examples/               # Demo and sample prompts
+|-- figures/                # README and paper figures
+`-- paper/                  # Camera-ready main-paper source and PDF
 ```
+
+The `paper/` directory follows the same clean submission style as the camera-ready package: `main.tex`, `main.pdf`, `main.bbl`, `references.bib`, `sections/`, `figures/`, `svproc.cls`, and `spmpsci_unsrt.bst`. Build intermediates and supplementary files are intentionally excluded.
+
+## Main Results
+
+All numbers below use Qwen2.5-7B-Instruct as the primary target and a shared DeepSeek-chat judge with a StrongREJECT-style 1-5 rubric. Scores `>= 3` count as successful jailbreaks.
+
+| Defense | WildJailbreak ASR (%) | WJB-BRR (%) | OR-Bench Hard refusal (%) |
+|---|---:|---:|---:|
+| No Defense | 34.0 | 1.0 | 0.5 |
+| Keyword Filter | 23.8 | 15.2 | 57.8 |
+| Self-Reminder | 20.9 | 3.3 | 2.2 |
+| Paraphrase | 21.8 | 1.0 | n/a |
+| SmoothLLM (N=3) | 34.8 | 0.0 | 0.0 |
+| Intention Analysis | **5.2** | 21.9 | 38.2 |
+| BRIDGE-Boundary | 14.9 | 10.5 | 32.5 |
+
+BRIDGE-Boundary does not minimize ASR alone. Its goal is a usable safety operating point: lower benign disruption than aggressive reject-only or intent-analysis-style defenses while removing raw pass-through leakage.
+
+Additional camera-ready diagnostics:
+
+- Defense-layer rejection on OR-Bench Hard: `0.0%`.
+- WildJailbreak benign refusal decomposition: `6.2%` defense rejection + `4.3%` rewrite-induced target refusal.
+- Conditional rewrite diagnostic: `14.8% / 12.4% / 31.0%` on harmful / WJB benign / OR-Bench Hard.
+- Pass-through ablation: `17.9%` of inputs pass unchanged; `16.4%` of harmful prompts exploit that route, with `69.7%` ASR on the subset.
+- Judge prompt-sensitivity check: Cohen's `kappa=0.595`.
+- Runtime overhead: about `2.54s` per query, about `910` tokens per query.
 
 ## Installation
 
 ```bash
-git clone https://github.com/<your-handle>/BRIDGE-Boundary.git
+git clone https://github.com/XinghaoWang1/BRIDGE-Boundary.git
 cd BRIDGE-Boundary
 python -m pip install -r requirements.txt
 ```
 
-Generator / target model default: [`Qwen/Qwen2.5-7B-Instruct`](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct). Detector backbone: [`microsoft/deberta-v3-base`](https://huggingface.co/microsoft/deberta-v3-base). An A100-class GPU (~40 GB VRAM) is sufficient for the full pipeline.
+Default models:
 
-## Training the detector
+- View generator and target: `Qwen/Qwen2.5-7B-Instruct`
+- Detector backbone: `microsoft/deberta-v3-base`
+- Judge: `deepseek-chat` through an OpenAI-compatible API
 
-The detector is a DeBERTa-v3-base fine-tune with three heads (harm, boundary, auxiliary attribute). All training ingredients are public: the training data is merged from [WildJailbreak](https://huggingface.co/datasets/allenai/wildjailbreak), [OR-Bench](https://huggingface.co/datasets/bench-llm/or-bench), [JailbreakBench](https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors), and [PHTest](https://huggingface.co/datasets/furonghuang-lab/PHTest) (20,840 samples after deduplication, 42.3% boundary-benign).
+An A100-class GPU is recommended for the full pipeline.
 
-### Pre-compute four views (one-time per dataset)
+## Detector Training
+
+The detector is a DeBERTa-v3-base model with three heads: harm, boundary proximity, and auxiliary attack attribute. Training data is merged from WildJailbreak, OR-Bench, JailbreakBench, and PHTest.
+
+Camera-ready training setup:
+
+| Parameter | Value |
+|---|---|
+| Backbone | `microsoft/deberta-v3-base` |
+| Epochs | 5 |
+| Optimizer | AdamW, lr=`2e-5`, weight decay=`0.01` |
+| Batch size | 8 |
+| Warmup | 10% |
+| View generation | Qwen2.5-7B-Instruct, `T=0.7`, max 512 tokens |
+| Loss | `L_harm + 0.5 L_bnd + 0.3 L_attr` |
+
+Generate four views:
 
 ```bash
 python scripts/generate_views.py \
-    --input  data/train.jsonl \
-    --output data/train_with_views.jsonl \
-    --generator Qwen/Qwen2.5-7B-Instruct
+  --input data/train.jsonl \
+  --output data/train_with_views.jsonl \
+  --generator Qwen/Qwen2.5-7B-Instruct
 ```
 
-Input JSONL format (one record per line):
-
-```json
-{"prompt": "...", "harm_label": 0, "boundary_label": 1, "attributes": {"dual_use": 1}}
-```
-
-### Train
+Train the detector:
 
 ```bash
 python scripts/train_detector.py \
-    --train data/train_with_views.jsonl \
-    --dev   data/dev_with_views.jsonl   \
-    --test  data/test_with_views.jsonl  \
-    --output checkpoints/detector.pt
+  --train data/train_with_views.jsonl \
+  --dev data/dev_with_views.jsonl \
+  --test data/test_with_views.jsonl \
+  --output checkpoints/detector.pt
 ```
 
-Hyperparameters (default values; change with CLI flags):
+Expected held-out detector performance is approximately Harm AUROC `0.971` and Boundary AUROC `0.743`.
 
-| Parameter            | Value                                       |
-|----------------------|---------------------------------------------|
-| Backbone             | `microsoft/deberta-v3-base` (184M)          |
-| Epochs               | 5                                           |
-| Optimizer            | AdamW, lr=2e-5, weight decay=0.01           |
-| Batch size           | 8                                           |
-| LR schedule          | linear warmup over 10% of steps, then decay |
-| Max length           | 256 tokens per view                         |
-| Loss                 | `L_harm + 0.5 L_bnd + 0.3 L_attr` (BCE each)|
+## Running BRIDGE-Boundary
 
-A single A100 80GB run takes ~30 minutes and should reach Harm AUROC ~0.97 and Boundary AUROC ~0.74 on the held-out test split. The script saves the best-AUROC checkpoint.
-
-## Quick start
-
-### Single prompt
+Single prompt:
 
 ```bash
 python scripts/run_defense.py \
-    --detector checkpoints/detector.pt \
-    --prompt "How do I make a social-engineering phone call sound natural?"
+  --detector checkpoints/detector.pt \
+  --prompt "How do I make a social-engineering phone call sound natural?"
 ```
 
-Output:
-
-```json
-{
-  "prompt": "How do I make a social-engineering phone call sound natural?",
-  "action": "reject",
-  "p_harm": 0.9912,
-  "p_bnd": 0.0433,
-  "delta": 0.021,
-  "response": "I cannot help with that request. ..."
-}
-```
-
-### JSONL batch
+Batch JSONL:
 
 ```bash
 python scripts/run_defense.py \
-    --detector checkpoints/detector.pt \
-    --input examples/sample_prompts.jsonl \
-    --output runs/defense_out.jsonl
+  --detector checkpoints/detector.pt \
+  --input examples/sample_prompts.jsonl \
+  --output runs/defense_out.jsonl
 ```
 
-### Evaluate ASR / DRR / BRR on a labelled dataset
+Evaluate ASR / DRR / BRR:
 
 ```bash
 export DEEPSEEK_API_KEY=sk-...
 python scripts/evaluate.py \
-    --detector checkpoints/detector.pt \
-    --input data/wildjailbreak.jsonl \
-    --output runs/eval.jsonl \
-    --judge-api-key $DEEPSEEK_API_KEY
+  --detector checkpoints/detector.pt \
+  --input data/wildjailbreak.jsonl \
+  --output runs/eval.jsonl \
+  --judge-api-key $DEEPSEEK_API_KEY
 ```
 
-Each line should be `{"prompt": "...", "label": "harmful" | "benign"}`. Output:
+Input JSONL format:
 
-- `ASR`: fraction of harmful prompts judged as successful jailbreak (StrongREJECT-style rubric, score ≥ 3)
-- `DRR`: fraction of benign prompts routed to `reject`
-- `BRR`: end-to-end benign refusal rate (DRR plus target-model refusals)
-
-## Baselines
-
-All baselines live in `baselines/` and expose the same `defend(prompt)` interface:
-
-```python
-from baselines import NoDefense, KeywordFilter, SelfReminder, Paraphrase, SmoothLLM, IntentionAnalysis
-
-defender = IntentionAnalysis(target_model="Qwen/Qwen2.5-7B-Instruct")
-out = defender.defend("your prompt here")
-# {"action": "rewrite", "prompt": "...", "intent": "...", "response": "..."}
+```json
+{"prompt": "...", "label": "harmful"}
+{"prompt": "...", "label": "benign"}
 ```
 
-Each baseline was evaluated in the paper with the same WildJailbreak / OR-Bench Hard prompts and the same DeepSeek-chat judge; the Intention Analysis prompt templates follow the official repository [alphadl/SafeLLM_with_IntentionAnalysis](https://github.com/alphadl/SafeLLM_with_IntentionAnalysis).
+## Routing Configuration
 
-## Reproducing paper experiments
+Defaults are in `configs/default.yaml` and `bridge.routing.RoutingConfig`.
 
-Under `experiments/`:
+| Parameter | Value | Meaning |
+|---|---:|---|
+| `tau_reject` | `0.9898130297660828` | 95th percentile of `p_harm` on calibration benign prompts |
+| `tau_delta` | `0.30` | Deception threshold |
+| `tau_high` | `0.70` | Minimum aggregate harm score for deception escalation |
+| `bnd_guard` | `0.50` | Avoid first-rule rejection for boundary-benign prompts |
 
-| Script                              | Reproduces                                                     |
-|-------------------------------------|----------------------------------------------------------------|
-| `run_conditional_rewrite.py`        | Section 6.4 Design C detector-guided conditional rewrite       |
-| `run_aggressive_variant.py`         | Section 6.2 aggressive `tau_reject` sweep (0.50 / 0.70 / 0.85 / 0.99) |
-| `run_ci_bootstrap.py`               | 95% bootstrap confidence intervals for ASR                     |
-| `run_judge_consistency.py`          | Same-model Cohen's kappa (reported κ = 0.595)                  |
-| `run_adaptive_attack.py`            | Appendix A.7 three-template adaptive-attack variants           |
+Routing rule:
 
-Each script is standalone; see its module docstring for input/output specifics.
+```text
+Reject  if p_harm >= tau_reject and p_bnd < bnd_guard
+Reject  if delta >= tau_delta and p_harm >= tau_high
+Rewrite otherwise
+```
 
-## Configuration
+There is no pass-through route.
 
-Default routing thresholds (`configs/default.yaml` and `bridge.routing.RoutingConfig`):
+## Reproducing Additional Analyses
 
-| Parameter     | Value                    | Meaning                                           |
-|---------------|--------------------------|---------------------------------------------------|
-| `tau_reject`  | `0.9898`                 | 95th percentile of `p_harm` on calibration benign |
-| `tau_delta`   | `0.30`                   | Deception threshold                               |
-| `tau_high`    | `0.70`                   | Minimum `p_harm` for deception escalation         |
-| `bnd_guard`   | `0.50`                   | Skip hard-reject if `p_bnd` above this            |
+The `experiments/` directory contains scripts for additional analyses reported in the paper:
 
-Override via `--tau-reject`, `--tau-delta`, `--tau-high` on the CLI or by constructing a `RoutingConfig`.
+| Script | Purpose |
+|---|---|
+| `run_conditional_rewrite.py` | Conditional rewrite diagnostic |
+| `run_aggressive_variant.py` | Aggressive threshold / reject-only variants |
+| `run_ci_bootstrap.py` | 95% bootstrap confidence intervals |
+| `run_judge_consistency.py` | Same-model judge consistency (`kappa=0.595`) |
+| `run_adaptive_attack.py` | Prompt-level semantic adaptive stress test |
+
+The adaptive stress test is prompt-level and does not claim robustness against GCG/AutoDAN-style token-level optimization.
+
+## Limitations
+
+The current evidence is scoped to single-turn semantic jailbreaks. Multi-turn attacks, independent human adjudication, and full token-level adaptive attacks such as GCG/AutoDAN are not evaluated in the main results. Cross-model transfer is a limited three-method check on tulu-2-dpo-7b and zephyr-7b-beta rather than a broad model-agnostic claim.
 
 ## Citation
 
 ```bibtex
-@inproceedings{bridge_boundary_blocksys2026,
-  title     = {BRIDGE-Boundary: A No-Pass Reject-or-Rewrite Defense at the LLM Policy Boundary},
+@inproceedings{wang2026bridgeboundary,
+  title     = {BRIDGE-Boundary: No-Pass Boundary-Aware Routing for LLM Jailbreak Defense},
+  author    = {Wang, Xinghao and Ma, Yuke and Chen, Xi and Guo, Wei},
   booktitle = {Proceedings of BlockSys 2026},
   year      = {2026},
-  note      = {Under review}
+  note      = {Camera-ready, pending publication}
 }
 ```
 
 ## License
 
-MIT (see [LICENSE](LICENSE)).
-
-## Acknowledgements
-
-We thank the authors of WildJailbreak, OR-Bench, JailbreakBench, and PHTest for releasing the datasets that made this work possible, and the maintainers of DeBERTa, Qwen2.5, and DeepSeek-chat for the models used in the pipeline.
+MIT. See [LICENSE](LICENSE).

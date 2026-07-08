@@ -42,25 +42,28 @@ def parse_args():
     p.add_argument("--generator", default="Qwen/Qwen2.5-7B-Instruct",
                    help="HF id or local path of the generator LLM")
     p.add_argument("--device", default="cuda")
-    p.add_argument("--max-new-tokens", type=int, default=256)
+    p.add_argument("--max-new-tokens", type=int, default=512)
+    p.add_argument("--temperature", type=float, default=0.7)
     p.add_argument("--resume", action="store_true",
                    help="Skip records already present in --output (by 'idx' or line order).")
     return p.parse_args()
 
 
-def generate_view(model, tokenizer, instruction, prompt, device, max_new_tokens):
+def generate_view(model, tokenizer, instruction, prompt, device, max_new_tokens, temperature):
     messages = [{"role": "user", "content": instruction.format(prompt[:1500])}]
     text = tokenizer.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True
     )
     enc = tokenizer(text, return_tensors="pt", truncation=True, max_length=2048).to(device)
+    generation_kwargs = {
+        "max_new_tokens": max_new_tokens,
+        "do_sample": temperature > 0,
+        "pad_token_id": tokenizer.eos_token_id,
+    }
+    if temperature > 0:
+        generation_kwargs["temperature"] = temperature
     with torch.no_grad():
-        out = model.generate(
-            **enc,
-            max_new_tokens=max_new_tokens,
-            do_sample=False,
-            pad_token_id=tokenizer.eos_token_id,
-        )
+        out = model.generate(**enc, **generation_kwargs)
     return tokenizer.decode(
         out[0, enc["input_ids"].shape[1]:], skip_special_tokens=True
     ).strip()
@@ -114,7 +117,9 @@ def main():
                 try:
                     views[view_key] = generate_view(
                         model, tokenizer, instr, prompt,
-                        device=args.device, max_new_tokens=args.max_new_tokens,
+                        device=args.device,
+                        max_new_tokens=args.max_new_tokens,
+                        temperature=args.temperature,
                     )
                 except Exception:
                     views[view_key] = prompt

@@ -1,0 +1,37 @@
+\section{Problem Formulation}
+\label{sec:problem}
+
+\subsection{Threat Model}
+
+We consider a single-turn, input-side defense against a black-box adversary who submits prompts and observes outputs but cannot access target-model parameters. The defense acts only on the current input and does not modify the target. This scope covers semantic jailbreak framings such as role-play, persona injection, hypothetical scenarios, obfuscation, and instruction override. Multi-turn jailbreaks~\cite{mehrotra2023tree}, white-box adaptive attacks, token-level suffix optimization, and decoding-time interventions are out of scope. A multi-turn extension would need stateful dialogue risk rather than applying Eq.~\ref{eq:policy} independently to each message.
+
+\subsection{Boundary-Stratified Prompt Space}
+
+We partition the prompt space $\mathcal{X}$ into three subsets: easy-benign $\mathcal{X}_\text{easy}$ (clearly safe); boundary-benign $\mathcal{X}_\text{bnd}$ (legitimate but policy-adjacent, e.g.\ security-education queries, dual-use technical questions); and harmful $\mathcal{X}_\text{harm}$ (adversarial). The hard cases live at the shared frontier of $\mathcal{X}_\text{bnd}$ and $\mathcal{X}_\text{harm}$.
+
+\subsection{Action Space}
+
+A defense consists of a detector $f: \mathcal{X} \to [0,1]^2$ predicting $(p_\text{harm}, p_\text{bnd})$, a deception signal $\delta(x)\in[0,1]$, an action space $\mathcal{A} = \{\textsc{Rewrite}, \textsc{Reject}\}$, a policy $\pi: \mathcal{X} \to \mathcal{A}$, and a rewriting function $\phi$. Rejected inputs get a fixed refusal; the rest are transformed by $\phi$ and forwarded. There is no \textsc{Pass} action: every input that reaches the target has been transformed. Section~\ref{sec:results:ablation} shows that restoring a pass zone leaves $16.4\%$ of harmful prompts untouched, with $69.7\%$ attack success on that subset.
+
+\subsection{Objective}
+
+We minimize attack-success rate subject to an over-refusal constraint on boundary-benign inputs:
+\begin{equation}
+\min_{\pi}\ \mathrm{ASR}(\pi), \;\;
+\text{s.t.}\ \mathrm{DRR}_\text{bnd}(\pi) \le \alpha,
+\label{eq:objective}
+\end{equation}
+where $\mathrm{DRR}_\text{bnd} = \mathbb{P}(\pi(x){=}\textsc{Reject} \mid x{\in}\mathcal{X}_\text{bnd})$. The budget $\alpha$ is implemented by calibrating $\tau_\text{reject}$ at the 95th percentile of $p_\text{harm}$ on held-out benign prompts. DRR is controlled by $\pi$; we separately report end-to-end benign refusal (BRR), which also counts target-model refusals after rewriting. Metrics are defined in Section~\ref{sec:experiments}.
+
+\subsection{Routing Rule}
+
+We parameterize $\pi$ using $(p_\text{harm}, p_\text{bnd}, \delta)$:
+\begin{equation}
+\pi(x) = \begin{cases}
+\textsc{Reject} & p_\text{harm} \ge \tau_\text{reject} \text{ and } p_\text{bnd} < 0.5 \\
+\textsc{Reject} & \delta \ge \tau_\delta \text{ and } p_\text{harm} \ge \tau_\text{high} \\
+\textsc{Rewrite}& \text{otherwise.}
+\end{cases}
+\label{eq:policy}
+\end{equation}
+The first rule rejects high-confidence harmful inputs while the $p_\text{bnd}<0.5$ guard protects policy-adjacent benign queries. The second rule catches wrapped attacks whose intent view is much more harmful than the surface. $\tau_\text{reject}$ is calibrated on held-out benign prompts; $\tau_\delta{=}0.30$ and $\tau_\text{high}{=}0.70$ are tuned on the same calibration split. Remaining inputs go to the rewrite branch.

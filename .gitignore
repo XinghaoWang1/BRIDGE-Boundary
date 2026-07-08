@@ -36,5 +36,14 @@ logs/
 data/
 *.jsonl.cache
 
+# LaTeX build intermediates
+*.aux
+*.blg
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
 # Notebook checkpoints
 .ipynb_checkpoints/

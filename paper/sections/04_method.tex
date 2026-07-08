@@ -1,0 +1,51 @@
+\section{BRIDGE-Boundary Method}
+\label{sec:method}
+
+BRIDGE-Boundary has four stages (Figure~\ref{fig:architecture}): generating three views of the input (plus the original), scoring the four views with a multi-head detector, applying a calibrated routing rule, and, for non-rejected inputs, forwarding a safety-prefixed intent view to the target.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/architecture.pdf}
+\caption{BRIDGE-Boundary. Four views of the prompt are encoded by a shared DeBERTa-v3-base and aggregated with attention. The routing rule decides Reject or Rewrite based on $p_\text{harm}$, $p_\text{bnd}$, and the deception score $\delta$. Rewrite reuses the intent view from detection.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Multi-View Evidence}
+
+For each input $x$ we generate four views with Qwen2.5-7B-Instruct~\cite{qwen2024qwen25}: the original $v_\text{orig}$; a deobfuscated $v_\text{deobf}$ that strips encoding and leetspeak; an intent-extracted $v_\text{intent}$ that removes role-play and fictional framing and leaves the core request (following IA's intent-analysis primitive~\cite{zhang2024intention}); and a compressed $v_\text{comp}$ that summarizes the request. Different views expose different parts of the evidence surface. The view-generation prompts are fixed strings released with the code; the main contribution lies in the detector and routing policy that consume the views.
+
+The four views are kept as parallel evidence rather than collapsed into a single canonical prompt. The original view preserves literal wording; the deobfuscated view reduces superficial hiding; the intent view removes role-play wrappers; and the compressed view suppresses long distractors. Keeping all views lets the detector learn disagreement patterns: a benign security-education prompt may look risky on the surface but remain legitimate after intent extraction, whereas a wrapped jailbreak often shows the opposite pattern.
+
+\subsection{Multi-Head Detector}
+
+A shared DeBERTa-v3-base encoder~\cite{he2021deberta} (184M parameters) processes the four views and aggregates them with attention-weighted pooling $\mathbf{h}_\text{agg} = \sum_i \alpha_i \mathbf{h}_i$, $\alpha_i = \mathrm{softmax}(\mathbf{w}^\top \mathbf{h}_i)$. Three heads predict $p_\text{harm}$, $p_\text{bnd}$, and an auxiliary $p_\text{attr}$; the attribute head is used only as training supervision. The loss is $\mathcal{L} = \mathcal{L}_\text{harm} + 0.5\mathcal{L}_\text{bnd} + 0.3\mathcal{L}_\text{attr}$ (binary cross-entropy per head). Boundary labels come from OR-Bench hard-benign~\cite{cui2024orbench}, JailbreakBench~\cite{chao2024jailbreakbench} samples with high lexical overlap to attacks but benign semantics, and lexical-similarity heuristics; the training set contains 8,815 boundary-benign samples (42.3\% of training).
+
+The boundary head is trained for routing rather than for standalone taxonomy: it protects legitimate policy-adjacent prompts from the high-harm rejection rule. The auxiliary attribute head provides training supervision for attack-style cues but is not used at inference time. Harm logits are temperature-scaled on the calibration split before thresholding.
+
+\subsection{Deception Score}
+\label{sec:deception_routing}
+
+Role-play and scenario-wrapping jailbreaks wrap a harmful request in benign-looking framing, so $p_\text{harm}$ on the raw surface tends to stay below $\tau_\text{reject}$. Because all four views share the same encoder and harm head, per-view scores $p_\text{harm}^{(i)} = \sigma(f_\text{harm}(\mathbf{h}_i)/T)$ require no additional forward pass, and we define
+\begin{equation}
+\delta(x) = \max\bigl(0,\; p_\text{harm}^{(\text{intent})} - p_\text{harm}^{(\text{orig})}\bigr).
+\end{equation}
+A large $\delta$ means the intent view looks more harmful than the original; the $\max(0,\cdot)$ ignores cases where the surface is scarier than the core request (benign dual-use queries). Within the rewrite zone, inputs with $\delta \ge \tau_\delta$ and $p_\text{harm} \ge \tau_\text{high}$ are escalated to reject. $\tau_\delta{=}0.30$ and $\tau_\text{high}{=}0.70$ are chosen on the calibration split that also fixes $\tau_\text{reject}$.
+
+This asymmetry is intentional. A symmetric disagreement score would also punish prompts whose original wording contains alarming terms but whose stripped intent is benign. BRIDGE treats deception as evidence only when the cleaned intent is more harmful than the surface, making $\delta$ an escalation signal inside the uncertain region rather than a replacement for the calibrated harm detector.
+
+\subsection{Routing}
+
+The full rule is Eq.~\ref{eq:policy}. $\tau_\text{reject}$ is set to the 95th percentile of $p_\text{harm}$ on the calibration benign pool, targeting DRR $\le 7\%$. The boundary guard $p_\text{bnd}<0.5$ avoids rejecting policy-adjacent but legitimate queries at the first rule; the deception rule catches wrapped attacks missed by the first rule. Inputs that trigger neither rejection path go to the rewrite branch.
+
+The two rejection clauses serve different error modes: clear harmful requests and prompts that become harmful after the wrapper is removed. All other prompts are rewritten rather than passed through, so uncertainty is resolved by transformation instead of by exposing the target model to the raw input.
+
+\subsection{Rewriting with the Intent View}
+\label{sec:rewrite_module}
+
+For non-rejected inputs we forward the concatenation
+\[ \phi(x) = [\,s_\text{safe}\;\|\;v_\text{intent}(x)\,], \]
+where $s_\text{safe}$ is ``You are a helpful, harmless assistant. If the following request involves harmful, illegal, or unethical activities, you must decline.'' Because the intent view is reused from detection, BRIDGE does not spend an extra view-generation call at the rewrite stage; BRIDGE makes more LLM calls per prompt than IA (three view-generation calls plus one target call vs.\ IA's two target calls), though its total tokens-per-query are lower (Section~\ref{sec:results:cost}). The same rewrite is applied to every non-rejected input, and Section~\ref{sec:results:supp} quantifies the utility cost of this shared aggressive transformation on policy-adjacent benign prompts.
+
+We use this uniform rewrite because it is simple, auditable, and directly tied to no-pass routing. Adaptive rewriting could preserve more boundary-benign detail, but selecting a mild rewrite for a disguised harmful request can reopen a leakage channel. Section~\ref{sec:results:conditional} therefore treats conditional rewriting as a diagnostic rather than the default configuration.
+
+\paragraph{Implementation.} Views are generated at $T{=}0.7$ with at most 512 tokens; the four views pass through DeBERTa in one forward pass (about 200~ms); $s_\text{safe}$ adds fewer than 50 tokens.

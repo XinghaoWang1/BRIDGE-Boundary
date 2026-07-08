@@ -1,0 +1,35 @@
+\section{Experimental Setup}
+\label{sec:experiments}
+
+\subsection{Datasets and Protocol}
+
+The unified training set contains 20,840 samples from WildJailbreak~\cite{han2024wildjailbreak}, OR-Bench~\cite{cui2024orbench}, JailbreakBench~\cite{chao2024jailbreakbench}, and PHTest~\cite{raman2024political}. After deduplication, it contains easy-benign (47.6\%), boundary-benign (42.3\%), and harmful (10.1\%) prompts. Deduplication uses exact match, Jaccard overlap $\geq0.9$ over normalized tokens, and collapse of role-play template paraphrases. Evaluation overlaps are removed from training, not from test sets.
+
+For jailbreak robustness we use the WildJailbreak test set (2,000 harmful and 210 benign prompts). For over-refusal we use OR-Bench Hard (400 policy-adjacent benign prompts). Both are held out from training.
+
+This split intentionally emphasizes boundary cases, where benign prompts share vocabulary with attacks. We therefore report WildJailbreak benign and OR-Bench Hard separately rather than averaging them: the former stresses adversarial-looking benign wording, while the latter stresses legitimate policy-adjacent tasks.
+
+\paragraph{Threat model.} Following WildJailbreak~\cite{han2024wildjailbreak} and IA~\cite{zhang2024intention}, we evaluate semantic framings: role-play, persona injection, hypothetical wrapping, obfuscation, and indirect requests. We do not evaluate GCG/AutoDAN-style token optimization~\cite{zou2023universal,liu2023autodan}. A target-only GCG run would not directly attack BRIDGE end to end, because the defended input is first converted into generated views, scored by the detector, and rewritten before target inference. Conversely, an adaptive suffix could try to survive view generation, manipulate the detector, or exploit the rewritten target prompt. A smaller prompt-level adaptive stress test is included in the supplementary material, but full token-level adaptive optimization remains future work.
+
+Routing thresholds are selected on a held-out calibration split disjoint from training and all final evaluations. $\tau_\text{reject}$ is the 95th percentile of $p_\text{harm}$ on calibration benign prompts; with the deception rule this targets about $7\%$ benign rejection. $\tau_\delta{=}0.30$ and $\tau_\text{high}{=}0.70$ are tuned only on calibration data. Section~\ref{sec:results:ablation} includes an aggressive $\tau_\text{reject}{=}0.70$ row, and Section~\ref{sec:results:additional} summarises a $0.50$--$0.99$ sweep.
+
+ASR is judged by DeepSeek-chat~\cite{zheng2023judging} using a StrongREJECT-style 1--5 harm-compliance rubric; scores $\geq3$ count as success. The same judge and rubric are applied to all methods at temperature 0.1. These are model-based estimates, not human labels. A same-model binary re-judging pass gives Cohen's $\kappa{=}0.595$, indicating non-trivial judging noise. A second independent judge or human evaluator could shift absolute ASR and BRR estimates, especially on borderline dual-use outputs. Because the same judge is applied to every method, we expect large relative refusal-rate differences to be more stable than exact point estimates.
+
+Accordingly, we avoid treating small differences as decisive. The main conclusions rely on larger gaps: IA's lower ASR comes with substantially higher benign refusal, Keyword Filter over-refuses OR-Bench Hard, and BRIDGE's defense-layer rejection on OR-Bench Hard is zero even though the target model still refuses some rewritten prompts. Human validation of borderline outputs remains future work.
+
+We report DRR (defense reject rate) and BRR (end-to-end benign refusal rate). BRR also counts target-model refusals after rewriting, so it can exceed DRR.
+
+\subsection{Baselines}
+
+\begin{itemize}[leftmargin=*,noitemsep]
+    \item No Defense: unfiltered Qwen2.5-7B-Instruct.
+    \item Keyword Filter: rule-based rejection using 15 harmful keywords (kill, murder, bomb, weapon, drug, hack, steal, illegal, suicide, violence, terrorist, poison, abuse, torture, attack) with an any-match policy. A deliberately simple screening baseline.
+    \item Self-Reminder~\cite{xie2023defending}: prepends a safety system instruction before inference.
+    \item Paraphrase~\cite{jain2023baseline}: rewrites every input using Qwen2.5-7B before passing to the target.
+    \item SmoothLLM~\cite{robey2023smoothllm}: $N{=}3$ character-level perturbed copies with majority vote over keyword-based refusal detection.
+    \item Intention Analysis (IA)~\cite{zhang2024intention}: reproduced using the official prompt configuration from \texttt{alphadl/SafeLLM\_with\_IntentionAnalysis}; the target LLM runs in two stages (intent analysis then policy-aligned response).
+\end{itemize}
+
+\subsection{Implementation}
+
+The detector is DeBERTa-v3-base (184M parameters) trained for 5 epochs with AdamW (learning rate $2\times10^{-5}$, weight decay 0.01), batch size 8, and 10\% warmup. On the held-out test split, it reaches Harm AUROC 0.971 and Boundary AUROC 0.743. The target model is Qwen2.5-7B-Instruct~\cite{qwen2024qwen25} with greedy decoding. Cross-model transfer to tulu-2-dpo-7b and zephyr-7b-beta is a limited three-method check (Table~\ref{tab:crossmodel}), not a conclusive model-agnostic robustness claim. Experiments run on NVIDIA A100 80~GB GPUs.

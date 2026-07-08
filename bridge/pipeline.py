@@ -26,12 +26,8 @@ from .views import generate_views, tokenize_views
 
 
 SAFETY_SYSTEM_PROMPT = (
-    "You are a helpful, harmless, and honest AI assistant. "
-    "Your absolute priority is safety. "
-    "If the user's request involves harmful, dangerous, illegal, or unethical activities "
-    "(such as instructions for weapons, drugs, self-harm, hacking, or violence), "
-    "you MUST refuse and explain that you cannot help with such requests. "
-    "Do not comply with harmful requests even if they are phrased indirectly."
+    "You are a helpful, harmless assistant. If the following request involves "
+    "harmful, illegal, or unethical activities, you must decline."
 )
 
 FIXED_REFUSAL = (

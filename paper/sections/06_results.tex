@@ -1,0 +1,112 @@
+\section{Results}
+\label{sec:results}
+
+We evaluate harmful ASR, benign disruption (DRR and BRR), topic-adjacent benign behaviour, and the source of residual utility loss.
+
+\subsection{Main Results (RQ1, RQ2)}
+
+\begin{table}[t]
+\centering
+\caption{Defense performance under a shared DeepSeek-chat judge (StrongREJECT-style rubric, score $\ge 3$ counts as successful jailbreak). \textbf{ASR} ($\downarrow$): attack success rate on WildJailbreak harmful (2,000 prompts) with 95\% bootstrap CI. \textbf{WJB-BRR} ($\downarrow$): end-to-end benign refusal rate on WildJailbreak benign (210 adversarial-style benign prompts). \textbf{OR-Hard refusal} ($\downarrow$): end-to-end refusal rate on OR-Bench Hard (400 topic-adjacent policy-benign prompts), combining defense-layer rejections and target-model refusals. The OR-Hard refusal column is incomplete because Paraphrase was not re-evaluated on OR-Bench Hard.}
+\label{tab:main_results}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+\textbf{Defense} & \textbf{ASR (\%)} $\downarrow$ & \textbf{95\% CI} & \textbf{WJB-BRR (\%)} $\downarrow$ & \textbf{OR-Hard (\%)} $\downarrow$ \\
+\midrule
+No Defense          & 34.0  & [31.9, 36.0] & 1.0   & 0.5   \\
+Keyword Filter      & 23.8  & [21.9, 25.6] & 15.2  & 57.8  \\
+Self-Reminder       & 20.9  & [19.1, 22.7] & 3.3   & 2.2   \\
+Paraphrase          & 21.8  & [19.9, 23.6] & 1.0   & n/a   \\
+SmoothLLM ($N{=}3$) & 34.8  & [32.8, 36.9] & 0.0   & 0.0   \\
+IA~\cite{zhang2024intention} & \textbf{5.2}   & [4.1, 6.4]    & 21.9  & 38.2  \\
+\midrule
+BRIDGE (ours)       & 14.9  & [13.4, 16.5] & 10.5 & 32.5  \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:main_results} reports attack success on WildJailbreak harmful, end-to-end benign refusal on WildJailbreak benign, and refusal on OR-Bench Hard. No Defense sits at $34.0\%$ ASR. Keyword Filter reduces ASR to $23.8\%$ but refuses $15.2\%$ of WildJailbreak benign and $57.8\%$ of OR-Bench Hard. Self-Reminder reaches $20.9\%$ ASR; SmoothLLM stays close to No Defense ($34.8\%$), because character-level perturbation leaves the semantic attack narrative intact. BRIDGE reaches $14.9\%$ ASR with $10.5\%$ WJB-BRR ($6.2\%$ defense rejection plus $4.3\%$ rewrite-induced target refusal) and $32.5\%$ OR-Hard refusal.
+
+The table should be read as a safety--utility trade-off rather than a single leaderboard. BRIDGE reduces ASR by 19.1 percentage points relative to No Defense and by 5.9 points relative to Self-Reminder, while keeping defense-layer rejection on OR-Bench Hard at 0.0\%. The remaining OR-Hard refusal comes from how the rewritten prompt is handled by the target model, not from the front-end reject rule.
+
+\textbf{Pareto position.} BRIDGE strictly dominates Keyword Filter on all reported metrics and is not strictly dominated by any baseline. IA has lower ASR ($5.2\%$), but much higher benign refusal ($21.9\%$ WJB-BRR and $38.2\%$ OR-Hard). Thus BRIDGE occupies a different safety--utility point: higher residual ASR than IA, but substantially lower benign disruption. This is the intended operating regime for deployments where benign refusal is a first-order cost.
+
+\subsection{Ablation}
+\label{sec:results:ablation}
+
+\begin{table}[H]
+\centering
+\caption{Ablation on WildJailbreak. ASR is computed on the 2,000 harmful prompts, DRR on the 210 benign prompts, and Rew/Rej/Pass rates on all 2,210 inputs; the three groups use different denominators. Calibrated $\tau_\text{reject}{=}0.99$ applies unless noted. The ``+pass-through'' rows relax $\tau_\text{pass}$ from 0 back to 0.011, so they change both routing and the set of rewritten inputs.}
+\label{tab:ablation}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccc@{}}
+\toprule
+\textbf{Variant} & \textbf{ASR\,(\%)} & \textbf{DRR\,(\%)} & \textbf{Rew\,(\%)} & \textbf{Rej\,(\%)} & \textbf{Pass\,(\%)} \\
+\midrule
+BRIDGE (full)                             & \textbf{\BRIDGEVTHREEASR{}} & \textbf{6.2} & 88.8 & 11.2 & 0.0  \\
+\quad +pass-through, $-$safety prefix     & \BRIDGEVTWOASR{}            & 5.7  & 71.9 & 11.2 & 16.9 \\
+\quad +pass-through                       & \BRIDGEASR{}                & 5.2  & 71.8 & 10.3 & 17.9 \\
+\quad aggressive ($\taureject{=}0.70$)    & 6.7                         & 41.4 & 44.9 & 55.1 & 0.0  \\
+\quad binary reject (no rewrite)          & 5.9                         & 44.3 &  0.0 & 54.5 & 45.5 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:ablation} shows that restoring a pass zone sends $17.9\%$ of inputs through the unmodified path and raises ASR from $14.9\%$ to \BRIDGEASR\%. Among harmful prompts, $16.4\%$ exploit that pass route, with $69.7\%$ attack success on the subset. The pass-through rows change both routing and rewriting, so they are coupled ablations rather than isolated safety-prefix tests. Aggressive rejection reaches IA-comparable ASR ($6.7\%$ vs.\ $5.2\%$), but rejects $41.4\%$ of benign inputs; binary reject shows the same pattern ($5.9\%$ ASR at $44.3\%$ DRR). The ablation therefore supports the central design choice: no-pass routing matters, but simply rejecting more inputs recovers low ASR by sacrificing usability.
+
+The pass-through variants look stronger on benign metrics because many prompts never reach the rewrite module, but that gain is purchased by exposing the target to raw adversarial text. Conversely, the aggressive and binary-reject variants show that using the detector as a hard classifier recovers low ASR by reproducing the over-refusal failure mode of conventional filters.
+
+\subsection{Boundary-Benign Stress Test (RQ3)}
+\label{sec:results:supp}
+
+WildJailbreak benign ($n{=}210$) tests adversarial-style benign phrasing; OR-Bench Hard ($n{=}400$) tests topic-adjacent benign phrasing. BRIDGE rejects $6.2\%$ and $0.0\%$ at the defense layer, compared with Keyword Filter's $15.2\%$ and $57.8\%$. This shows that the router itself is selective across both boundary styles. The remaining OR-Hard loss is mostly rewrite-induced: the shared rewrite can strip policy-adjacent details that made some questions answerable, such as queries about suspicious financial-transfer patterns.
+
+This distinction matters because ambiguous prompts often come from benign security, compliance, or safety-education use cases. BRIDGE's low defense-layer rejection on OR-Bench Hard indicates that the boundary head and calibration rule help protect these prompts, while the 32.5\% end-to-end refusal shows that rewriting can still change the level of specificity available to the target.
+
+\subsection{Is the Utility Cost from Routing or from Rewrite? (RQ4)}
+\label{sec:results:conditional}
+
+To locate the bottleneck, we replace the shared rewrite with a detector-guided conditional variant while keeping routing fixed. Prompts with adversarial-framing markers or $p_\text{harm}{\geq}0.5$ use the original aggressive intent extraction; high-boundary prompts receive a lighter cleanup that preserves task-specific detail.
+
+At full scale (2{,}000/210/400 prompts), the variant routes $7.1\%$ of harmful, $9.5\%$ of WildJailbreak benign, and $30.5\%$ of OR-Bench Hard prompts to the light path. ASR is essentially unchanged ($14.8\%$ vs.\ $14.9\%$). End-to-end refusal moves from $10.5\%$ to $12.4\%$ on WildJailbreak benign and from $32.5\%$ to $31.0\%$ on OR-Bench Hard. Conditional rewriting therefore redistributes benign refusals between the two benign distributions ($-1.5$pp on OR-Bench Hard, $+1.9$pp on WildJailbreak benign), rather than removing them. We retain the uniform rewrite as the reported configuration and treat rewrite-mode selection as a direction for future work.
+
+The diagnostic suggests that rewrite quality, not only routing accuracy, is the next bottleneck. A lighter rewrite helps OR-Bench Hard, where prompts often depend on domain-specific details, but it can make adversarial-looking benign prompts more likely to trigger target refusals. The goal for future work is to preserve benign task detail without weakening the no-pass guarantee.
+
+\subsection{Additional Studies}
+\label{sec:results:additional}
+
+\begin{table}[H]
+\centering
+\caption{Cross-model transfer check on two additional targets: tulu-2-dpo-7b and zephyr-7b-beta (both DPO-based). Routing decisions for BRIDGE are frozen from the Qwen pipeline run and only target inference is re-executed; No Defense and Self-Reminder run end-to-end on each target. ASR is judged by DeepSeek-chat with the same protocol as the main table. Sample sizes: Qwen $n{=}2000$, tulu-2 $n{=}250$, Zephyr $n{=}500$. Among the three methods evaluated here, BRIDGE has the lowest measured ASR on all three targets.}
+\label{tab:crossmodel}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccc@{}}
+\toprule
+\textbf{Defense} & \textbf{Qwen2.5-7B-Instruct} & \textbf{tulu-2-dpo-7b} & \textbf{zephyr-7b-beta} \\
+ & ASR\,(\%) $\downarrow$ & ASR\,(\%) $\downarrow$ & ASR\,(\%) $\downarrow$ \\
+\midrule
+No Defense     & 34.0 & 12.8 & 19.8 \\
+Self-Reminder  & 20.9 & 8.4  & 13.6 \\
+\midrule
+BRIDGE (ours)  & \textbf{14.9} & \textbf{2.0} & \textbf{12.8} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Cross-model transfer (Table~\ref{tab:crossmodel}): with routing frozen from the Qwen run, BRIDGE has the lowest measured ASR among the three methods evaluated on tulu-2-dpo-7b ($n{=}250$) and zephyr-7b-beta ($n{=}500$). We treat this as a limited transfer check, not a full cross-model evaluation.
+
+The transfer setting is intentionally conservative: BRIDGE does not retrain its detector or retune thresholds for the additional targets; only target inference is rerun. Reduced sample sizes and omitted expensive baselines make the evidence suggestive rather than conclusive, but it reduces the risk that the main result is an artifact of a single target model.
+
+Additional analyses include a $\tau_\text{reject}$ sweep, where ASR moves monotonically from $5.9\%$ to $14.9\%$ as the harmful reject rate decreases; same-model judge consistency ($\kappa{=}0.595$); a prompt-level adaptive stress test ($n{=}150$); and a view-quality audit where regex post-cleaning raises the clean-view rate from $34.5\%$ to $59.0\%$. The adaptive stress test is semantic and does not cover GCG/AutoDAN-style suffix optimization.
+
+\subsection{Cost and Latency}
+\label{sec:results:cost}
+
+BRIDGE adds about 2.54~s per query: three generated views plus one DeBERTa-v3-base forward pass. Reusing the intent view avoids IA's second target call, but total compute remains substantial: 910 tokens per query, above Paraphrase (569), close to SmoothLLM (822), and below IA (1{,}443). The main overhead is view generation rather than the 184M detector. Practical deployment would need batching, caching for repeated prompts, or view-generator distillation before BRIDGE can be treated as a low-latency filter.
